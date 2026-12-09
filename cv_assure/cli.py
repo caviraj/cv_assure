@@ -342,14 +342,22 @@ def serve(
     host: str = typer.Option("127.0.0.1", "--host", help="localhost only by default"),
 ) -> None:
     """Serve the analyst dashboard from a report."""
-    if not Path(report).is_file():
-        _echo(f"report not found: {report}", err=True)
-        raise typer.Exit(code=EXIT_QUARANTINE)
-    if host not in ("127.0.0.1", "localhost", "::1"):
-        _echo("refusing to bind a non-loopback address", err=True)
-        raise typer.Exit(code=EXIT_QUARANTINE)
+    public_mode = os.environ.get("CV_ASSURE_PUBLIC_MODE", "0").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+    if not public_mode:
+        if not Path(report).is_file():
+            _echo(f"report not found: {report}", err=True)
+            raise typer.Exit(code=EXIT_QUARANTINE)
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            _echo("refusing to bind a non-loopback address", err=True)
+            raise typer.Exit(code=EXIT_QUARANTINE)
 
-    os.environ["CV_ASSURE_REPORT"] = str(Path(report).resolve())
+    if Path(report).is_file():
+        os.environ["CV_ASSURE_REPORT"] = str(Path(report).resolve())
     import uvicorn
 
     _echo(f"dashboard: http://{host}:{port}")

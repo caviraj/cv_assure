@@ -1,6 +1,13 @@
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 export type Disposition = "ACCEPT" | "REVIEW" | "QUARANTINE";
 
+export interface PlatformStatus {
+  mode: "online" | "offline";
+  version: string;
+  has_report: boolean;
+  max_upload_mb: number;
+}
+
 export interface Finding {
   asset_id: string;
   category: string;
@@ -68,6 +75,23 @@ export interface AuditRef {
   notes: string[];
 }
 
+export interface ReportSignature {
+  algorithm: string;
+  public_key: string;
+  signature: string;
+}
+
+export interface PolicyEvaluation {
+  policy_id: string;
+  policy_version: string;
+  policy_sha256: string;
+  final_disposition: Disposition;
+  violations: string[];
+  applied_waivers: string[];
+  expired_waivers: string[];
+  severity_counts: Record<string, number>;
+}
+
 export interface Report {
   schema_version: string;
   run_id: string;
@@ -82,4 +106,38 @@ export interface Report {
   overall_disposition: Disposition;
   coverage: Coverage | null;
   audit: AuditRef | null;
+  signature?: ReportSignature | null;
+}
+
+export interface DiffFinding {
+  asset_id: string;
+  category: string;
+  severity: Severity;
+  module: string;
+  confidence: number;
+  reason: string;
+  recommended_disposition: Disposition;
+}
+
+export interface SourceRiskDelta {
+  source_key: string;
+  baseline_score: number;
+  current_score: number;
+  delta: number;
+}
+
+export interface DiffResult {
+  baseline_report_id: string;
+  current_report_id: string;
+  baseline_disposition: Disposition;
+  current_disposition: Disposition;
+  disposition_transition: string;
+  regressed: boolean;
+  severity_delta: Record<string, number>;
+  new_findings: DiffFinding[];
+  resolved_findings: DiffFinding[];
+  source_risk_deltas: SourceRiskDelta[];
+  new_critical: number;
+  new_high: number;
+  new_medium: number;
 }

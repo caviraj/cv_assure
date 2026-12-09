@@ -1,28 +1,39 @@
-"""Local FastAPI application for the analyst dashboard.
+"""Local and hosted FastAPI application for the cv-assure web platform.
 
-Binds to loopback, serves the pre-built frontend when present, and never reaches the network.
+Supports both air-gapped loopback serving and public containerized mode
+(``CV_ASSURE_PUBLIC_MODE=1``), booting cleanly even before any report exists.
 """
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.routes import router
+from backend.routes import ScanSession, router
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 
 def create_app() -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        session: ScanSession | None = getattr(app.state, "cv_session", None)
+        if session is not None:
+            session.cleanup()
+
     app = FastAPI(
         title="cv-assure",
-        version="0.1.0",
+        version="2.0.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
+    app.state.cv_session = ScanSession()
     app.include_router(router)
 
     if FRONTEND_DIR.is_dir():
