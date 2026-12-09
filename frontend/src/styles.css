@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #101a1c;
+  --surface: #17262a;
+  --bone: #e8e4d9;
+  --mist: #93a6a4;
+  --amber: #d9a227;
+  --oxide: #b64a32;
+  --moss: #6f8f6a;
+  --rule: rgba(147, 166, 164, 0.22);
+
+  color-scheme: dark;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--bone);
+  background: var(--ink);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+button:hover { border-color: var(--mist); }
+button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ---- case rail --------------------------------------------------------------- */
+
+.rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  padding: 1.75rem 1.25rem;
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  overflow-y: auto;
+}
+
+.rail h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rail .tagline {
+  margin: 0.2rem 0 0;
+  color: var(--mist);
+  font-size: 0.8rem;
+}
+
+.rail dl { margin: 0; display: grid; gap: 0.85rem; }
+.rail dt {
+  color: var(--mist);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+.rail dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.78rem; }
+
+.chain {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--mist);
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mist); }
+.dot.ok { background: var(--moss); }
+.dot.bad { background: var(--oxide); }
+
+/* ---- main -------------------------------------------------------------------- */
+
+.main { padding: 1.75rem 2rem 4rem; min-width: 0; }
+
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin-bottom: 1.75rem; }
+.tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0.55rem 0.9rem;
+  color: var(--mist);
+}
+.tabs button[aria-selected="true"] { color: var(--bone); border-bottom-color: var(--bone); }
+
+/* ---- verdict seal ------------------------------------------------------------ */
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+
+.seal {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 0.5rem;
+  flex: none;
+}
+.seal.ACCEPT { color: var(--moss); }
+.seal.REVIEW { color: var(--amber); }
+.seal.QUARANTINE { color: var(--oxide); }
+
+.counts { display: flex; gap: 2.25rem; flex-wrap: wrap; }
+.count .n { font-size: 2rem; font-weight: 600; line-height: 1.1; }
+.count .k { color: var(--mist); font-size: 0.75rem; }
+
+/* ---- strips ------------------------------------------------------------------ */
+
+.section-title {
+  font-size: 0.8rem;
+  color: var(--mist);
+  margin: 2rem 0 0.6rem;
+  font-weight: 500;
+}
+
+.strips { border-top: 1px solid var(--rule); }
+.strip {
+  display: grid;
+  grid-template-columns: 6px 1fr 120px 96px;
+  gap: 1rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0.7rem 0.4rem 0.7rem 0;
+}
+.strip:hover { background: var(--surface); }
+.spine { align-self: stretch; min-height: 2rem; }
+.spine.CRITICAL { background: var(--oxide); }
+.spine.HIGH { background: var(--oxide); opacity: 0.75; }
+.spine.MEDIUM { background: var(--amber); }
+.spine.LOW { background: var(--mist); }
+
+.strip .asset { font-weight: 500; }
+.strip .cat { color: var(--mist); font-size: 0.8rem; }
+
+.bar { height: 6px; background: var(--surface); position: relative; }
+.bar span { position: absolute; inset: 0 auto 0 0; background: var(--mist); }
+.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--mist); font-size: 0.8rem; }
+
+/* ---- detail panel ------------------------------------------------------------ */
+
+.detail {
+  position: fixed;
+  right: 0;
+  top: 0;
+  height: 100vh;
+  width: min(520px, 92vw);
+  background: var(--surface);
+  border-left: 1px solid var(--rule);
+  padding: 1.5rem;
+  overflow-y: auto;
+  z-index: 20;
+}
+.detail h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+.detail .preview { width: 100%; background: var(--ink); border: 1px solid var(--rule); margin: 0; display: block; }
+.visual {
+  position: relative;
+  margin: 1rem 0 0.5rem;
+  border: 1px solid var(--rule);
+  background: var(--ink);
+  line-height: 0;
+}
+.visual .preview { border: 0; }
+.visual .heatmap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.visual .boxes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.visual .boxes rect {
+  fill: none;
+  stroke: var(--acid, #c8ff50);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.visual-tools { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.detail pre {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  background: var(--ink);
+  border: 1px solid var(--rule);
+  padding: 0.75rem;
+  overflow: auto;
+  max-height: 40vh;
+}
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+
+/* ---- tables ------------------------------------------------------------------ */
+
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--mist);
+  border-bottom: 1px solid var(--rule);
+  padding: 0.4rem 0.6rem 0.4rem 0;
+}
+td { padding: 0.5rem 0.6rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.flagged td:first-child { box-shadow: inset 3px 0 0 var(--oxide); padding-left: 0.6rem; }
+
+/* ---- misc -------------------------------------------------------------------- */
+
+ul.plain { margin: 0; padding-left: 1.1rem; }
+ul.plain li { margin: 0.2rem 0; }
+
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--rule);
+  font-size: 0.72rem;
+  color: var(--mist);
+}
+
+.empty { color: var(--mist); padding: 2rem 0; }
+.error { color: var(--oxide); padding: 1rem 0; }
+
+select {
+  font: inherit;
+  background: var(--surface);
+  color: var(--bone);
+  border: 1px solid var(--rule);
+  padding: 0.3rem 0.5rem;
+  border-radius: 2px;
+}
+
+.filters { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .rail { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .main { padding: 1.25rem; }
+  .seal { width: 104px; height: 104px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

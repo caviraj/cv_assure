@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=80.10.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cv-assure"
+version = "0.1.0"
+description = "Offline computer-vision security and assurance framework"
+readme = "AGENTS.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+authors = [{ name = "cv-assure" }]
+
+# Pinned to the versions present in this environment. There is no package index available
+# at runtime: do not widen these ranges, and do not add a dependency that is not installed
+# (notably `imagehash`, whose two functions live in cv_assure/core/datasets.py instead).
+dependencies = [
+    "pydantic>=2.13.5,<3",
+    "pydantic-settings>=2.15,<3",
+    "numpy>=2.5,<3",
+    "scipy>=1.18,<2",
+    "pillow>=13,<14",
+    "opencv-python-headless>=5.1,<6",
+    "pyyaml>=6.0,<7",
+    "torch>=2.13,<3",
+    "torchvision>=0.29,<1",
+    "onnx>=1.23,<2",
+    "onnxruntime>=1.30,<2",
+    "scikit-learn>=1.9,<2",
+    "cryptography>=49,<50",
+    "fastapi>=0.136,<1",
+    "uvicorn>=0.49,<1",
+    "typer>=0.27,<1",
+    "httpx>=0.28,<1",
+    "pytest>=9.1,<10",
+]
+
+[project.scripts]
+cv-assure = "cv_assure.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["cv_assure*", "backend*", "redteam*"]
+
+[tool.setuptools.package-data]
+cv_assure = ["assets/*.onnx"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

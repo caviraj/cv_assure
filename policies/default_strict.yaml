@@ -1,0 +1,58 @@
+# cv-assure production policy pack (v2.0)
+#
+# A policy is evaluated after every scan.  It never weakens a cryptographic finding:
+# blocked categories are always fatal, and severity budgets can only tighten the result.
+#
+# Usage:
+#   cv-assure scan ... --policy policies/default_strict.yaml
+#   cv-assure validate-policy --policy policies/default_strict.yaml
+
+policy_id: default_strict
+version: "2.0"
+
+# Severity budgets.  A finding count above the budget is a policy violation.
+# CRITICAL and HIGH default to zero: any confirmed compromise stops the pipeline.
+max_critical: 0
+max_high: 0
+max_medium: 5
+
+# Any source whose aggregated risk score exceeds this ceiling forces at least REVIEW.
+max_source_risk_score: 50.0
+
+# Categories that are never acceptable, regardless of counts or waivers.
+# These map to the detector categories emitted by cv_assure.modules.
+blocked_categories:
+  - model.substitution
+  - model.backdoor_trigger
+  - trigger_spectral_signature
+  - trigger_spatial_hf
+  - trigger_activation_cluster
+  - audit_chain_break
+  - audit_entry_hash_mismatch
+  - audit_signature_invalid
+  - audit_log_truncated
+  - audit_tail_hash_mismatch
+  - image_unreadable
+  - dataset_path_missing
+
+# Modules that must have completed.  A missing module, or one reporting
+# "error"/"unavailable", escalates per fail_closed.
+required_modules:
+  - data_integrity
+  - model_integrity
+  - dist_shift
+
+# fail_closed=true escalates a required-module failure to QUARANTINE.
+# fail_closed=false only escalates it to REVIEW.
+fail_closed: true
+
+# Time-boxed exceptions.  An expired waiver is ignored and reported as a
+# MEDIUM "policy.waiver_expired" finding, so stale exceptions cannot hide risk.
+# Example:
+# waivers:
+#   - asset_id: img_0031
+#     category: label_flip_suspicion
+#     reason: "confirmed annotation error, relabel scheduled"
+#     approved_by: "security-lead@example.internal"
+#     expires_at_utc: "2027-01-31T00:00:00+00:00"
+waivers: []
