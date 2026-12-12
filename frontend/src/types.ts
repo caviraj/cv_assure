@@ -8,6 +8,19 @@ export interface PlatformStatus {
   max_upload_mb: number;
 }
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  organization: string;
+  created_at: string;
+}
+
+export interface AuthState {
+  user: AuthUser | null;
+  auth_required: boolean;
+}
+
 export interface Finding {
   asset_id: string;
   category: string;

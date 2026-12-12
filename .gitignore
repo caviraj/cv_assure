@@ -35,6 +35,8 @@ frontend/tsconfig.tsbuildinfo
 # ---------------------------------------------------------------------------
 demo_run/
 keys/
+.cv_assure_auth.db
+.cv_assure_auth.db-*
 audit.jsonl
 audit.jsonl.head
 audit_tampered.jsonl*

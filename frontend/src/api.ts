@@ -1,4 +1,6 @@
 import type {
+  AuthState,
+  AuthUser,
   DiffResult,
   Disposition,
   Overlay,
@@ -28,6 +30,31 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getStatus = () => json<PlatformStatus>("/api/status");
+
+export interface SignUpPayload {
+  email: string;
+  password: string;
+  name: string;
+  organization: string;
+}
+
+export const getMe = () => json<AuthState>("/api/auth/me");
+
+export const postSignUp = (payload: SignUpPayload) =>
+  json<{ user: AuthUser }>("/api/auth/signup", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+export const postSignIn = (email: string, password: string) =>
+  json<{ user: AuthUser }>("/api/auth/signin", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+export const postSignOut = () => json<{ ok: boolean }>("/api/auth/signout", { method: "POST" });
 
 export const getReport = () => json<Report>("/api/report");
 

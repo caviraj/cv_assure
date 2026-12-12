@@ -129,3 +129,86 @@ export function DiffIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <path d="M2.75 8H13" />
+      <path d="M9.25 4.5L12.75 8L9.25 11.5" />
+    </svg>
+  );
+}
+
+export function GitHubIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <path d="M6.2 12.9C4.1 12.35 2.75 10.4 2.75 8.1C2.75 5.3 4.95 3 7.7 3H8.3C11.05 3 13.25 5.3 13.25 8.1C13.25 10.4 11.9 12.35 9.8 12.9" />
+      <path d="M6.2 12.9V13.9C6.2 14.5 6.6 14.75 7.1 14.55" />
+      <path d="M9.8 12.9V13.9C9.8 14.5 9.4 14.75 8.9 14.55" />
+      <path d="M6.2 11.15C5.35 10.9 4.75 10.3 4.6 9.55" />
+    </svg>
+  );
+}
+
+export function LogOutIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <path d="M6.25 13.25H3.5C3.09 13.25 2.75 12.91 2.75 12.5V3.5C2.75 3.09 3.09 2.75 3.5 2.75H6.25" />
+      <path d="M10.5 11L13.5 8L10.5 5" />
+      <path d="M6.5 8H13.5" />
+    </svg>
+  );
+}
+
+export function UserIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <circle cx="8" cy="5.5" r="2.75" />
+      <path d="M2.75 13.5C2.75 11.15 4.85 9.75 8 9.75C11.15 9.75 13.25 11.15 13.25 13.5" />
+    </svg>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <rect x="3.25" y="7" width="9.5" height="6.25" rx="1.25" />
+      <path d="M5.5 7V5.25C5.5 3.87 6.62 2.75 8 2.75C9.38 2.75 10.5 3.87 10.5 5.25V7" />
+      <path d="M8 9.5V10.75" />
+    </svg>
+  );
+}
+
+export function LayersIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <path d="M8 2.5L13.25 5.25L8 8L2.75 5.25L8 2.5Z" />
+      <path d="M2.75 8L8 10.75L13.25 8" />
+      <path d="M2.75 10.75L8 13.5L13.25 10.75" />
+    </svg>
+  );
+}
+
+export function FileIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <path d="M4 2.75H9.25L12.25 5.75V13.25H4V2.75Z" />
+      <path d="M9 2.75V6H12.25" />
+      <path d="M6 8.5H10.25" />
+      <path d="M6 10.75H9" />
+    </svg>
+  );
+}
+
+export function ServerIcon(props: IconProps) {
+  return (
+    <svg {...baseProps} {...props}>
+      <rect x="2.75" y="2.75" width="10.5" height="4.25" rx="1" />
+      <rect x="2.75" y="9" width="10.5" height="4.25" rx="1" />
+      <path d="M5 4.9H5.01" />
+      <path d="M5 11.15H5.01" />
+      <path d="M8 4.9H11" />
+      <path d="M8 11.15H11" />
+    </svg>
+  );
+}

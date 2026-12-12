@@ -16,6 +16,20 @@ from redteam.generate_synthetic_dataset import Fixture, build
 from redteam.inject_trigger import inject
 
 
+def _authenticate(client, email: str = "analyst@example.com") -> None:
+    """Create an account and carry its session cookie on the test client."""
+    response = client.post(
+        "/api/auth/signup",
+        json={
+            "email": email,
+            "password": "correct-horse-battery-staple",
+            "name": "Assurance Analyst",
+            "organization": "Acme Security",
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
 def _zip_directory(directory: Path) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -66,6 +80,7 @@ def test_full_upload_scan_pipeline(poisoned_coco_fixture, isolated_env):
     model_bytes = poisoned_coco_fixture.model_path.read_bytes()
 
     with TestClient(create_app()) as client:
+        _authenticate(client)
         scan_resp = client.post(
             "/api/scan",
             data={"format": "coco", "black_box": "false", "seed": "0"},
@@ -115,6 +130,7 @@ def test_upload_rejects_zip_slip(isolated_env):
         zf.writestr("../evil.txt", b"traversal")
 
     with TestClient(create_app()) as client:
+        _authenticate(client)
         resp = client.post(
             "/api/scan",
             data={"format": "coco"},
@@ -129,6 +145,7 @@ def test_remediate_endpoint_returns_clean_zip(poisoned_coco_fixture, isolated_en
     model_bytes = poisoned_coco_fixture.model_path.read_bytes()
 
     with TestClient(create_app()) as client:
+        _authenticate(client)
         scan_resp = client.post(
             "/api/scan",
             data={"format": "coco", "seed": "0"},
@@ -161,10 +178,56 @@ def test_remediate_endpoint_returns_clean_zip(poisoned_coco_fixture, isolated_en
         assert audit_resp.json()["ok"] is True
 
 
+def test_signup_signin_session_flow(isolated_env):
+    credentials = {
+        "email": "owner@example.com",
+        "password": "correct-horse-battery-staple",
+        "name": "Owner",
+        "organization": "Acme Security",
+    }
+    with TestClient(create_app()) as client:
+        # Hosted mode refuses data endpoints until a session exists.
+        assert client.get("/api/report").status_code == 401
+
+        signup = client.post("/api/auth/signup", json=credentials)
+        assert signup.status_code == 200, signup.text
+        assert signup.json()["user"]["email"] == "owner@example.com"
+
+        me = client.get("/api/auth/me")
+        assert me.status_code == 200
+        assert me.json()["user"]["name"] == "Owner"
+        assert me.json()["auth_required"] is True
+
+        # Duplicate registration is rejected without leaking the stored hash.
+        duplicate = client.post("/api/auth/signup", json=credentials)
+        assert duplicate.status_code == 409
+        assert "password" not in duplicate.json()["detail"].lower()
+
+        assert client.post("/api/auth/signout").status_code == 200
+        assert client.get("/api/auth/me").json()["user"] is None
+
+        wrong = client.post(
+            "/api/auth/signin",
+            json={"email": credentials["email"], "password": "wrong-password"},
+        )
+        assert wrong.status_code == 401
+
+        signin = client.post(
+            "/api/auth/signin",
+            json={
+                "email": credentials["email"],
+                "password": credentials["password"],
+            },
+        )
+        assert signin.status_code == 200, signin.text
+        assert client.get("/api/auth/me").json()["user"]["email"] == "owner@example.com"
+
+
 def test_diff_endpoint_compares_reports(poisoned_coco_fixture, isolated_env):
     zip_bytes = _zip_directory(poisoned_coco_fixture.coco_dir)
 
     with TestClient(create_app()) as client:
+        _authenticate(client)
         scan_resp = client.post(
             "/api/scan",
             data={"format": "coco", "seed": "0"},

@@ -2,6 +2,9 @@
 
 Supports both air-gapped loopback serving and public containerized mode
 (``CV_ASSURE_PUBLIC_MODE=1``), booting cleanly even before any report exists.
+
+In hosted mode every data endpoint requires an authenticated session; a loopback install
+remains open so the offline CLI/dashboard workflow is unchanged.
 """
 
 from __future__ import annotations
@@ -9,13 +12,18 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend.auth import auth_required, auth_router, current_user
 from backend.routes import ScanSession, router
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+# Always reachable so the app can render before a session exists.
+_EXEMPT_API = {"/api/status", "/api/health"}
+_EXEMPT_PREFIXES = ("/api/auth/", "/api/docs", "/api/openapi.json")
 
 
 def create_app() -> FastAPI:
@@ -34,7 +42,35 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.state.cv_session = ScanSession()
+    app.include_router(auth_router)
     app.include_router(router)
+
+    @app.middleware("http")
+    async def enforce_auth(request: Request, call_next):
+        path = request.url.path
+        if (
+            request.method != "OPTIONS"
+            and auth_required()
+            and path.startswith("/api/")
+            and path not in _EXEMPT_API
+            and not path.startswith(_EXEMPT_PREFIXES)
+        ):
+            if current_user(request) is None:
+                return JSONResponse(
+                    {"detail": "Authentication required."}, status_code=401
+                )
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        return response
 
     if FRONTEND_DIR.is_dir():
         assets = FRONTEND_DIR / "assets"

@@ -1,86 +1,152 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { downloadEndpoint, getAuditVerify, getReport, getStatus } from "./api";
+import {
+  downloadEndpoint,
+  getAuditVerify,
+  getMe,
+  getReport,
+  getStatus,
+  postSignOut,
+} from "./api";
 import { AssuranceConsole } from "./components/AssuranceConsole";
 import { AuditConfigurator } from "./components/AuditConfigurator";
+import { AuthScreen } from "./components/AuthScreen";
+import { HomePage } from "./components/HomePage";
 import {
   ChevronDownIcon,
   DownloadIcon,
+  LogOutIcon,
   PlusIcon,
   ShieldIcon,
-  TerminalIcon,
+  UserIcon,
 } from "./components/Icons";
-import { OfflineModal } from "./components/OfflineModal";
-import type { PlatformStatus, Report } from "./types";
+import type { AuthUser, PlatformStatus, Report } from "./types";
+
+type Route = "home" | "signin" | "signup" | "app";
+type AppView = "configure" | "console";
+
+function initials(user: AuthUser | null): string {
+  const source = (user?.name || user?.email || "?").trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 export default function App() {
+  const [booting, setBooting] = useState(true);
   const [status, setStatus] = useState<PlatformStatus | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [route, setRoute] = useState<Route>("home");
+  const [appView, setAppView] = useState<AppView>("configure");
   const [report, setReport] = useState<Report | null>(null);
   const [chainOk, setChainOk] = useState<boolean | null>(null);
-  const [view, setView] = useState<"configure" | "console">("configure");
-  const [showOfflineModal, setShowOfflineModal] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
   const exportRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
 
-  const refreshAudit = useCallback(() => {
-    getAuditVerify()
-      .then((res) => setChainOk(res.ok))
-      .catch(() => setChainOk(null));
+  const loadReport = useCallback(() => {
+    getReport()
+      .then((rep) => {
+        setReport(rep);
+        setAppView("console");
+        getAuditVerify()
+          .then((res) => setChainOk(res.ok))
+          .catch(() => setChainOk(null));
+      })
+      .catch(() => {
+        setReport(null);
+        setAppView("configure");
+      });
   }, []);
 
   useEffect(() => {
     let active = true;
-    getStatus()
-      .then((st) => {
-        if (!active) return;
-        setStatus(st);
-        if (st.has_report) {
-          getReport()
-            .then((rep) => {
-              if (!active) return;
-              setReport(rep);
-              setView("console");
-              refreshAudit();
-            })
-            .catch(() => {
-              if (active) setView("configure");
-            });
-        }
-      })
-      .catch(() => {
-        /* fallback: attempt report fetch for legacy static serve */
-        getReport()
-          .then((rep) => {
-            if (!active) return;
-            setReport(rep);
-            setView("console");
-            refreshAudit();
-          })
-          .catch(() => {
-            if (active) setView("configure");
-          });
-      });
+
+    async function bootstrap() {
+      const [meResult, statusResult] = await Promise.allSettled([getMe(), getStatus()]);
+
+      if (!active) return;
+
+      const me = meResult.status === "fulfilled" ? meResult.value : null;
+      const platformStatus = statusResult.status === "fulfilled" ? statusResult.value : null;
+
+      setStatus(platformStatus);
+      setUser(me?.user ?? null);
+      setAuthRequired(me?.auth_required ?? false);
+
+      if (me && me.auth_required && !me.user) {
+        setRoute("home");
+      } else {
+        setRoute("app");
+        if (platformStatus?.has_report) loadReport();
+      }
+
+      setBooting(false);
+    }
+
+    void bootstrap();
     return () => {
       active = false;
     };
-  }, [refreshAudit]);
+  }, [loadReport]);
 
   useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+    window.scrollTo(0, 0);
+  }, [route, appView]);
+
+  useEffect(() => {
+    function handleOutside(event: MouseEvent) {
+      const target = event.target as Node;
+      if (exportRef.current && !exportRef.current.contains(target)) {
         setShowExportMenu(false);
+      }
+      if (accountRef.current && !accountRef.current.contains(target)) {
+        setShowAccountMenu(false);
       }
     }
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
+  function handleAuthenticated(nextUser: AuthUser) {
+    setUser(nextUser);
+    setAuthRequired(true);
+    setRoute("app");
+    setAppView("configure");
+    // Reattach to a report produced before this session signed out or reloaded.
+    loadReport();
+  }
+
   function handleScanComplete(newReport: Report) {
     setReport(newReport);
     setStatus((prev) => (prev ? { ...prev, has_report: true } : prev));
-    setView("console");
-    refreshAudit();
+    setAppView("console");
+    getAuditVerify()
+      .then((res) => setChainOk(res.ok))
+      .catch(() => setChainOk(null));
+  }
+
+  function openNewAudit() {
+    setAppView("configure");
+  }
+
+  async function handleSignOut() {
+    setShowAccountMenu(false);
+    try {
+      await postSignOut();
+    } catch {
+      /* the session may already be gone */
+    }
+    setUser(null);
+    setReport(null);
+    setChainOk(null);
+    setAppView("configure");
+    setRoute("home");
   }
 
   async function handleExport(path: string, filename: string) {
@@ -93,48 +159,87 @@ export default function App() {
     }
   }
 
-  const modeLabel = status?.mode === "online" ? "ONLINE" : "AIR-GAPPED LOCAL";
+  if (booting) {
+    return (
+      <div className="boot">
+        <span className="boot-mark">
+          <ShieldIcon />
+        </span>
+        <span className="boot-text mono">initializing assurance console</span>
+      </div>
+    );
+  }
+
+  if (route === "home") {
+    return (
+      <HomePage
+        status={status}
+        authenticated={Boolean(user)}
+        onSignIn={() => setRoute("signin")}
+        onSignUp={() => setRoute("signup")}
+        onEnter={() => setRoute("app")}
+      />
+    );
+  }
+
+  if (route === "signin" || route === "signup") {
+    return (
+      <AuthScreen
+        mode={route}
+        onModeChange={(mode) => setRoute(mode)}
+        onBack={() => setRoute("home")}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const online = status?.mode !== "offline";
+  const modeLabel = online ? "ONLINE" : "AIR-GAPPED LOCAL";
+  const displayName = user?.name || user?.email || "Local analyst";
+  const organization = user?.organization || (online ? "" : "Local workspace");
 
   return (
-    <div>
-      <header className="topbar">
-        <div className="topbar-left">
+    <div className="shell">
+      <header className="appbar">
+        <div className="appbar-left">
           <button
             type="button"
-            className="brand-btn"
-            onClick={() => setView(report ? "console" : "configure")}
+            className="appbar-brand"
+            onClick={() => (report ? setAppView("console") : openNewAudit())}
           >
-            <ShieldIcon />
-            <span>cv-assure</span>
+            <span className="appbar-mark">
+              <ShieldIcon />
+            </span>
+            <span className="appbar-wordmark">cv-assure</span>
           </button>
-          <span className="pill mono">v2.0</span>
-          <span className={`pill mono ${status?.mode === "online" ? "online" : "offline"}`}>
-            {modeLabel}
-          </span>
+          <span className="pill mono">v{status?.version ?? "2.0"}</span>
+          <span className={`pill mono ${online ? "online" : "offline"}`}>{modeLabel}</span>
         </div>
 
-        <div className="topbar-actions">
-          {report && view === "configure" && (
-            <button type="button" className="btn btn-ghost" onClick={() => setView("console")}>
-              Active Report
-            </button>
-          )}
-
-          <button type="button" className="btn" onClick={() => setView("configure")}>
-            <PlusIcon />
+        <nav className="appbar-nav" aria-label="Workspace">
+          <button
+            type="button"
+            className={appView === "configure" ? "active" : ""}
+            onClick={openNewAudit}
+          >
             New Audit
           </button>
-
-          <button type="button" className="btn" onClick={() => setShowOfflineModal(true)}>
-            <TerminalIcon />
-            Run Offline (Air-Gapped)
+          <button
+            type="button"
+            className={appView === "console" && report ? "active" : ""}
+            disabled={!report}
+            onClick={() => report && setAppView("console")}
+          >
+            Assurance Console
           </button>
+        </nav>
 
+        <div className="appbar-actions">
           {report && (
             <div className="dropdown" ref={exportRef}>
               <button
                 type="button"
-                className="btn"
+                className="btn btn-sm"
                 aria-expanded={showExportMenu}
                 onClick={() => setShowExportMenu((prev) => !prev)}
               >
@@ -178,26 +283,79 @@ export default function App() {
               )}
             </div>
           )}
+
+          <button type="button" className="btn btn-sm" onClick={openNewAudit}>
+            <PlusIcon />
+            New Audit
+          </button>
+
+          <div className="account" ref={accountRef}>
+            <button
+              type="button"
+              className="account-btn"
+              aria-expanded={showAccountMenu}
+              onClick={() => setShowAccountMenu((prev) => !prev)}
+            >
+              <span className="account-avatar mono">{initials(user)}</span>
+              <span className="account-meta">
+                <span className="account-name">{displayName}</span>
+                {organization && <span className="account-org">{organization}</span>}
+              </span>
+              <ChevronDownIcon />
+            </button>
+
+            {showAccountMenu && (
+              <div className="dropdown-menu account-menu" role="menu">
+                <div className="account-menu-head">
+                  <UserIcon />
+                  <div>
+                    <div className="account-name">{displayName}</div>
+                    <div className="account-org mono">{user?.email ?? "local session"}</div>
+                  </div>
+                </div>
+                <div className="account-menu-sep" />
+                {authRequired ? (
+                  <button
+                    type="button"
+                    className="dropdown-item"
+                    role="menuitem"
+                    onClick={() => void handleSignOut()}
+                  >
+                    <span>Sign out</span>
+                    <LogOutIcon />
+                  </button>
+                ) : (
+                  <div className="account-menu-note mono">
+                    Air-gapped mode — accounts disabled
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       {exportError && (
-        <div className="page-shell" style={{ paddingBottom: 0 }}>
+        <div className="shell-banner">
           <div className="alert-error">{exportError}</div>
         </div>
       )}
 
-      {view === "configure" || !report ? (
-        <AuditConfigurator
-          status={status}
-          onScanComplete={handleScanComplete}
-          onOpenOffline={() => setShowOfflineModal(true)}
-        />
-      ) : (
-        <AssuranceConsole report={report} chainOk={chainOk} onRefreshAudit={refreshAudit} />
-      )}
-
-      {showOfflineModal && <OfflineModal onClose={() => setShowOfflineModal(false)} />}
+      <main className="shell-main">
+        {appView === "console" && report ? (
+          <AssuranceConsole
+            report={report}
+            chainOk={chainOk}
+            onRefreshAudit={() => {
+              getAuditVerify()
+                .then((res) => setChainOk(res.ok))
+                .catch(() => setChainOk(null));
+            }}
+          />
+        ) : (
+          <AuditConfigurator status={status} onScanComplete={handleScanComplete} />
+        )}
+      </main>
     </div>
   );
 }

@@ -2,50 +2,26 @@ import { useRef, useState } from "react";
 import { postScan } from "../api";
 import type { PlatformStatus, Report } from "../types";
 import {
-  CheckIcon,
   ChevronDownIcon,
-  CopyIcon,
+  FileIcon,
+  LockIcon,
   ShieldIcon,
   SlidersIcon,
-  TerminalIcon,
   UploadIcon,
 } from "./Icons";
 
 interface AuditConfiguratorProps {
   status: PlatformStatus | null;
   onScanComplete: (report: Report) => void;
-  onOpenOffline: () => void;
 }
 
-const QUICK_DOCKER = `docker run --rm -p 127.0.0.1:7860:7860 -e CV_ASSURE_PUBLIC_MODE=1 cv-assure`;
-const QUICK_CLI = `cv-assure scan --dataset ann.json --format coco --model model.pt --policy policies/default_strict.yaml --out report.json`;
-
-const CAPABILITIES = [
-  {
-    title: "Data Integrity",
-    desc: "Perceptual/FFT duplicate flooding, Confident-Learning label flips, geometry checks, and kNN out-of-distribution scoring.",
-  },
-  {
-    title: "Backdoor & Spectral SVD",
-    desc: "Spatial high-frequency trigger detection, PCA/ICA activation clustering, and per-class SVD spectral signature outlier screening.",
-  },
-  {
-    title: "Model Integrity",
-    desc: "SHA-256 weight verification, parameter statistics, Neural-Cleanse trigger reconstruction, behavioral fingerprinting, and STRIP.",
-  },
-  {
-    title: "Distribution Shift",
-    desc: "Separates benign operational drift (lighting, sensor, weather) from localized edits or poisoned contributor batches.",
-  },
-  {
-    title: "Cryptographic Provenance",
-    desc: "Ed25519-signed assurance reports and hash-chained .jsonl audit trails with head anchors against truncation or replay.",
-  },
-  {
-    title: "Policy & Remediation",
-    desc: "Declarative YAML policy gates, time-boxed waivers, SARIF 2.1.0 & HTML dossiers, and atomic re-indexed clean dataset export.",
-  },
-];
+const MANIFEST = [
+  ["01", "Data integrity", "duplicates · label flips · geometry · OOD"],
+  ["02", "Backdoor & spectral", "trigger pixels · activation clustering"],
+  ["03", "Model integrity", "SHA-256 · weights · behavioural probes"],
+  ["04", "Distribution shift", "drift vs. localized manipulation"],
+  ["05", "Policy & provenance", "gate · Ed25519 sign · audit anchor"],
+] as const;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -53,11 +29,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function AuditConfigurator({
-  status,
-  onScanComplete,
-  onOpenOffline,
-}: AuditConfiguratorProps) {
+export function AuditConfigurator({ status, onScanComplete }: AuditConfiguratorProps) {
   const [datasetZip, setDatasetZip] = useState<File | null>(null);
   const [format, setFormat] = useState<"coco" | "yolo">("coco");
   const [modelFile, setModelFile] = useState<File | null>(null);
@@ -74,23 +46,12 @@ export function AuditConfigurator({
   const [running, setRunning] = useState(false);
   const [stageText, setStageText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const datasetInputRef = useRef<HTMLInputElement>(null);
   const modelInputRef = useRef<HTMLInputElement>(null);
   const metaInputRef = useRef<HTMLInputElement>(null);
   const refInputRef = useRef<HTMLInputElement>(null);
   const policyInputRef = useRef<HTMLInputElement>(null);
-
-  async function copySnippet(key: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 1600);
-    } catch {
-      /* ignore */
-    }
-  }
 
   async function handleRun(event: React.FormEvent) {
     event.preventDefault();
@@ -101,7 +62,7 @@ export function AuditConfigurator({
 
     setError(null);
     setRunning(true);
-    setStageText("Uploading archive and executing assurance modules...");
+    setStageText("Uploading archive and executing assurance modules…");
 
     try {
       const form = new FormData();
@@ -130,26 +91,28 @@ export function AuditConfigurator({
   return (
     <div className="page-shell">
       <header className="hero-header">
-        <h1>Computer Vision Security &amp; Assurance Engine</h1>
+        <span className="mk-eyebrow mono">NEW AUDIT</span>
+        <h1>Configure an assurance run</h1>
         <p>
-          Audit training datasets, model weights, distribution shift, and cryptographic provenance
-          with policy-gated quarantine and atomic dataset sanitization.
+          Upload a dataset archive and optional model artifact. The engine runs all detectors,
+          applies your policy, and signs the resulting report before it reaches the console.
         </p>
       </header>
 
       <div className="config-grid">
         <form className="panel" onSubmit={handleRun}>
-          <h2 className="panel-title">Configure &amp; Run Audit</h2>
-          <p className="panel-sub">
-            Upload a dataset archive (max {maxMb} MB, up to 500 files) and optional model artifact
-            to execute the full assurance pipeline.
-          </p>
+          <div className="panel-head">
+            <h2 className="panel-title">Inputs</h2>
+            <span className="pill mono">
+              max {maxMb} MB · 500 files
+            </span>
+          </div>
 
           {error && <div className="alert-error">{error}</div>}
 
           <div className="field-group">
             <div className="field-label-row">
-              <span className="field-label">Dataset Archive (.zip)</span>
+              <span className="field-label">Dataset archive</span>
               <div className="segmented" role="group" aria-label="Dataset format">
                 <button
                   type="button"
@@ -234,7 +197,7 @@ export function AuditConfigurator({
 
           <div className="field-group">
             <div className="field-label-row">
-              <span className="field-label">Model Artifact (Optional)</span>
+              <span className="field-label">Model artifact (optional)</span>
               <div className="segmented" role="group" aria-label="Model access level">
                 <button
                   type="button"
@@ -295,7 +258,8 @@ export function AuditConfigurator({
           >
             <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
               <SlidersIcon />
-              Advanced Options (Metadata CSV, Reference Dataset, Policy YAML)
+              Advanced options
+              <span className="collapse-note">metadata · reference · policy · seed</span>
             </span>
             <ChevronDownIcon
               style={{
@@ -310,7 +274,7 @@ export function AuditConfigurator({
               <div className="input-row">
                 <div>
                   <div className="field-label" style={{ marginBottom: "5px" }}>
-                    Provenance Metadata (.csv)
+                    Provenance metadata (.csv)
                   </div>
                   <input
                     ref={metaInputRef}
@@ -333,7 +297,7 @@ export function AuditConfigurator({
 
                 <div>
                   <div className="field-label" style={{ marginBottom: "5px" }}>
-                    Reference Baseline (.zip)
+                    Reference baseline (.zip)
                   </div>
                   <input
                     ref={refInputRef}
@@ -358,7 +322,7 @@ export function AuditConfigurator({
               <div className="input-row">
                 <div>
                   <div className="field-label" style={{ marginBottom: "5px" }}>
-                    Policy Pack (.yaml / .json)
+                    Policy pack (.yaml / .json)
                   </div>
                   <input
                     ref={policyInputRef}
@@ -381,7 +345,7 @@ export function AuditConfigurator({
 
                 <div>
                   <div className="field-label" style={{ marginBottom: "5px" }}>
-                    Deterministic Seed
+                    Deterministic seed
                   </div>
                   <input
                     type="number"
@@ -395,90 +359,62 @@ export function AuditConfigurator({
             </div>
           )}
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "12px",
-              flexWrap: "wrap",
-            }}
-          >
+          <div className="run-row">
             <button type="submit" className="btn btn-primary" disabled={running || !datasetZip}>
               <ShieldIcon />
-              {running ? "Running Audit..." : "Run Full Audit"}
+              {running ? "Running Audit…" : "Run Full Audit"}
             </button>
 
-            {running && (
-              <span className="mono" style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+            {running ? (
+              <span className="mono run-stage">
+                <span className="run-pulse" />
                 {stageText}
+              </span>
+            ) : (
+              <span className="mono run-stage idle">
+                Signed report · audit chain anchor · policy verdict
               </span>
             )}
           </div>
         </form>
 
-        <aside className="panel-elevated">
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-            <TerminalIcon />
-            <h2 className="panel-title" style={{ margin: 0 }}>
-              Strict Privacy? Run 100% Offline
-            </h2>
-          </div>
-          <p className="panel-sub" style={{ marginBottom: "14px" }}>
-            Proprietary or restricted computer-vision datasets can be audited on an isolated
-            workstation or air-gapped CI runner with zero outbound network calls using the exact
-            same engine.
-          </p>
+        <aside className="run-aside">
+          <div className="panel-elevated">
+            <h2 className="panel-title">Run manifest</h2>
+            <p className="panel-sub">
+              Every run executes the same deterministic sequence. Stages report degraded coverage
+              rather than failing silently.
+            </p>
 
-          <div className="code-block">
-            <div className="code-head">
-              <span>Docker Self-Hosted</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => copySnippet("docker", QUICK_DOCKER)}
-              >
-                {copiedKey === "docker" ? <CheckIcon /> : <CopyIcon />}
-                {copiedKey === "docker" ? "Copied" : "Copy"}
-              </button>
+            <ol className="manifest">
+              {MANIFEST.map(([n, title, sub]) => (
+                <li className="manifest-item" key={n}>
+                  <span className="manifest-num mono">{n}</span>
+                  <span>
+                    <span className="manifest-title">{title}</span>
+                    <span className="manifest-sub mono">{sub}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="panel-elevated aside-note">
+            <div className="aside-note-head">
+              <LockIcon />
+              <span>Handling</span>
             </div>
-            <pre className="code-pre">{QUICK_DOCKER}</pre>
-          </div>
-
-          <div className="code-block">
-            <div className="code-head">
-              <span>Python CLI (Air-Gapped)</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => copySnippet("cli", QUICK_CLI)}
-              >
-                {copiedKey === "cli" ? <CheckIcon /> : <CopyIcon />}
-                {copiedKey === "cli" ? "Copied" : "Copy"}
-              </button>
+            <p>
+              Uploads are extracted inside a per-session workspace with zip-slip and size guards.
+              Reports are signed with Ed25519 and chained into an audit log.
+            </p>
+            <div className="aside-note-foot mono">
+              <FileIcon />
+              COCO ann.json · YOLO data.yaml
             </div>
-            <pre className="code-pre">{QUICK_CLI}</pre>
           </div>
-
-          <button
-            type="button"
-            className="btn"
-            style={{ width: "100%", marginTop: "4px" }}
-            onClick={onOpenOffline}
-          >
-            View Complete Air-Gapped Instructions
-          </button>
         </aside>
       </div>
-
-      <section aria-label="Assurance capabilities" className="capabilities-grid">
-        {CAPABILITIES.map((cap) => (
-          <div key={cap.title} className="cap-card">
-            <h3>{cap.title}</h3>
-            <p>{cap.desc}</p>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }
